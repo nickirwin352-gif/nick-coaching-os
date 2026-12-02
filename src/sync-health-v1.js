@@ -30,6 +30,7 @@ export async function readSyncHealth(){
  const data=appDb(),usage=localFootprint(),sizes=workspaceSizes(data);
  let quota=null;
  try{if(navigator.storage?.estimate)quota=await navigator.storage.estimate();}catch(_){}
+ const localFormat=globalThis.NickWorkspaceStore?.details?.()||null;
  const worker=!!navigator.serviceWorker?.controller;
  const standalone=!!window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true;
  const warnings=[];
@@ -51,7 +52,7 @@ export async function readSyncHealth(){
   online:navigator.onLine,worker,connected:!!s.connected,blocked:!!s.blocked,
   pending:s.pending||0,conflicts:s.conflicts||0,saveFailure:!!s.saveFailure,
   lastRemoteAt:s.lastRemoteAt||'',lastSynced:s.lastSynced||'',
-  usage,sizes,quota:quota?{usage:quota.usage||0,quota:quota.quota||0}:null,warnings
+  usage,sizes,localFormat,quota:quota?{usage:quota.usage||0,quota:quota.quota||0}:null,warnings
  };
 }
 const id=name=>document.getElementById(name);
@@ -70,6 +71,7 @@ function summary(health){
  ['Last confirmed cloud save',time(health.lastSynced)],
  ['Local app storage',health.usage.readable?mb(health.usage.total):'Unavailable'],
  ['Local workspace / sync queue',mb(health.usage.workspace)+' / '+mb(health.usage.queue)],
+ ['Workspace compression',health.localFormat?.compressed?'Enabled · lossless':'Legacy / not yet compacted'],
  ['Practices / sessions',health.sizes.practices+' / '+health.sizes.sessions],
  ['Largest saved '+health.sizes.largest.type,Math.round(health.sizes.largest.bytes/1024)+' KB'],
  ['Word-bank document',Math.round(health.sizes.words/1024)+' KB'],
@@ -107,13 +109,22 @@ export async function refreshSyncHealth(){
 function install(){
  const host=id('backup');if(!host||id('syncHealthPanel'))return;
  const panel=document.createElement('div');panel.id='syncHealthPanel';panel.className='card';
- panel.innerHTML='<h2>Sync & storage health</h2><p class="small">See exactly what this device knows about cloud sync and storage. This tool does not delete or reset any data.</p><div id="syncHealthSummary"></div><div class="syncHealthWarnings" id="syncHealthWarnings"></div><div class="row syncHealthActions"><button type="button" id="syncHealthRefresh">Refresh diagnostics</button><button type="button" id="syncHealthRetry">Retry pending cloud saves</button><button type="button" id="syncHealthCopy">Copy report</button><button type="button" class="primary" id="syncHealthExport">Emergency Export JSON</button></div><p class="small" id="syncHealthExportStatus" role="status">Before any reset or Safari data cleanup, export a JSON backup on every device with unsynced edits.</p>';
+ panel.innerHTML='<h2>Sync & storage health</h2><p class="small">See exactly what this device knows about cloud sync and storage. This tool does not delete or reset any data.</p><div id="syncHealthSummary"></div><div class="syncHealthWarnings" id="syncHealthWarnings"></div><div class="row syncHealthActions"><button type="button" id="syncHealthRefresh">Refresh diagnostics</button><button type="button" id="syncHealthRetry">Retry pending cloud saves</button><button type="button" id="syncHealthCompact">Reduce local storage</button><button type="button" id="syncHealthCopy">Copy report</button><button type="button" class="primary" id="syncHealthExport">Emergency Export JSON</button></div><p class="small" id="syncHealthExportStatus" role="status">Before any reset or Safari data cleanup, export a JSON backup on every device with unsynced edits.</p>';
  const top=host.querySelector('.card');if(top)top.insertAdjacentElement('afterend',panel);else host.prepend(panel);
  const style=document.createElement('style');style.textContent=
   '#syncHealthPanel{margin-top:14px}#syncHealthSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 16px;margin:12px 0}.syncHealthRow{display:flex;justify-content:space-between;align-items:start;gap:14px;padding:8px 0;border-bottom:1px solid var(--border-soft,#263547);font-size:12px}.syncHealthRow>span{color:var(--text-dim)}.syncHealthRow strong{text-align:right;overflow-wrap:anywhere}.syncHealthWarnings{border-left:3px solid #e9b65c;padding:4px 11px;background:rgba(234,179,78,.06);border-radius:0 8px 8px 0;font-size:12px}.syncHealthWarnings p{margin:5px 0;line-height:1.5}.syncHealthActions{gap:8px;flex-wrap:wrap;margin:14px 0}@media(max-width:760px){#syncHealthSummary{grid-template-columns:1fr}.syncHealthActions>button{flex:1 1 150px}}';
  document.head.appendChild(style);
  id('syncHealthRefresh').onclick=refreshSyncHealth;
  id('syncHealthRetry').onclick=async()=>{try{await window.NickPersistence?.flush?.();}finally{refreshSyncHealth();}};
+ id('syncHealthCompact').onclick=async()=>{
+  try{
+   const r=globalThis.NickWorkspaceStore?.compactLegacy?.();
+   if(r?.changed)id('syncHealthExportStatus').textContent='Lossless compression saved '+mb(r.beforeBytes-r.afterBytes)+' of local storage. No coaching data was deleted.';
+   else id('syncHealthExportStatus').textContent='Workspace is already compact or compression is unavailable. No data was deleted.';
+   await window.NickPersistence?.refreshCache?.();
+  }catch(error){id('syncHealthExportStatus').textContent='Could not compact local workspace. Existing data was left untouched: '+error.message;}
+  refreshSyncHealth();
+ };
  id('syncHealthExport').onclick=exportEmergencyBackup;
  id('syncHealthCopy').onclick=async()=>{
   await refreshSyncHealth();

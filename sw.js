@@ -1,8 +1,8 @@
 /* Coaching OS v2: fast startup, modest pre-cache, no user data in Cache API.
    The durable workspace and sync queue are stored separately. */
-const CACHE_NAME='nick-coaching-os-offline-v2';
+const CACHE_NAME='nick-coaching-os-offline-v3';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icons/coaching-mark.svg',
-  './src/offline-install-v1.js','./src/session-state.js','./src/persistence-client.js',
+  './src/offline-install-v1.js','./src/workspace-storage-v2.js','./src/session-state.js','./src/persistence-client.js',
   './src/sync-engine.js','./src/sync-storage-codec.js','./src/visual-refresh-v1.css'];
 const withinScope=url=>url.origin===self.location.origin &&
   url.pathname.startsWith(new URL(self.registration.scope).pathname);

@@ -114,7 +114,7 @@ export function mergeManualTagDecisionsIntoCloud(data) {
 function saveMainLocal(data=appDb()) {
   if (!data) return false;
   try {
-    localStorage.setItem('nickCoachOSv3',JSON.stringify(data));
+    (globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3',JSON.stringify(data)));
     return true;
   } catch (_) { return false; }
 }
@@ -142,7 +142,7 @@ function seedDecisionFromPractice(practice={}) {
 
 export function seedDecisionsFromLocalSnapshot() {
   let local;
-  try { local = JSON.parse(localStorage.getItem('nickCoachOSv3') || 'null'); }
+  try { local = (globalThis.NickWorkspaceStore?.read()??JSON.parse(localStorage.getItem('nickCoachOSv3') || 'null')); }
   catch (_) { local = null; }
   const current = readPracticeTagDecisions();
   let changed = false;

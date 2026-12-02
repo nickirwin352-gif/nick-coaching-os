@@ -142,7 +142,7 @@ function persistFast() {
   const data = appDb();
   try { db = typeof normaliseDbShape === 'function' ? normaliseDbShape(data) : data; } catch (_) {}
   const current = appDb();
-  localStorage.setItem('nickCoachOSv3', JSON.stringify(current));
+  (globalThis.NickWorkspaceStore?.write(current)||localStorage.setItem('nickCoachOSv3', JSON.stringify(current)));
   pendingCloudSnapshot = JSON.parse(JSON.stringify(current));
   updateStatus('Saved locally · syncing…');
   toast('Saved · syncing in background');

@@ -59,7 +59,7 @@ function ensureStore() {
 function persistPresets() {
   const data = appDb();
   if (!data) return;
-  try { localStorage.setItem('nickCoachOSv3', JSON.stringify(data)); } catch (_) {}
+  try { (globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3', JSON.stringify(data))); } catch (_) {}
   clearTimeout(cloudTimer);
   cloudTimer = setTimeout(async () => {
     try {

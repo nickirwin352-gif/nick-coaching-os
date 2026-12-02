@@ -330,7 +330,7 @@ function captureReview(){
     const data=appDb(); const target=index>=0?data?.sessions?.[index]:(data?.sessions||[]).find(item=>item===session||(item.id&&session.id&&item.id===session.id));
     if(!target)return;
     target.review={...(target.review||{}),gameModelV2:payload};
-    try{if(typeof store==='function')await store();else if(typeof window.store==='function')await window.store();else localStorage.setItem('nickCoachOSv3',JSON.stringify(data));}catch(_){}
+    try{if(typeof store==='function')await store();else if(typeof window.store==='function')await window.store();else (globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3',JSON.stringify(data)));}catch(_){}
   },delay));
 }
 function installReviewIntegration(){

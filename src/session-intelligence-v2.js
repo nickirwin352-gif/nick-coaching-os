@@ -271,7 +271,7 @@ function showToast(message) {
 }
 
 function saveLocal(data) {
-  try { localStorage.setItem('nickCoachOSv3',JSON.stringify(data)); return true; }
+  try { (globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3',JSON.stringify(data))); return true; }
   catch (error) { console.error('Review local save failed',error); return false; }
 }
 

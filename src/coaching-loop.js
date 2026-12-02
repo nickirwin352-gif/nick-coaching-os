@@ -193,7 +193,7 @@ function restoreBackup(){
  try{
   const incoming=validateBackup(JSON.parse(field('backupBox').value));
   if(!confirm(`Replace this workspace with ${incoming.practices.length} practices and ${incoming.sessions.length} sessions? Current data will be kept in a local recovery copy.`))return;
-  localStorage.setItem('nickCoachBeforeRestoreV3',JSON.stringify(dbNow()));
+  localStorage.setItem('nickCoachBeforeRestoreV3',globalThis.NickWorkspaceStore?.pack(JSON.stringify(dbNow()))||JSON.stringify(dbNow()));
   window.NickPersistence.enqueue(incoming);db=incoming;window.renderAll?.();
  }catch(error){alert(`Restore not completed: ${error.message}`);}
 }

@@ -58,7 +58,7 @@ function saveLocalImmediately() {
   const data = appDb();
   if (!data) return false;
   try {
-    localStorage.setItem('nickCoachOSv3',JSON.stringify(data));
+    (globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3',JSON.stringify(data)));
     return true;
   } catch (_) { return false; }
 }

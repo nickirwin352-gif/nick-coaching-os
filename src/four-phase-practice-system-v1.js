@@ -549,7 +549,7 @@ async function persistPracticeTags(practiceId,draft,quiet=false){
     phaseIds:practice.gameModelPhaseIds,principleIds:practice.gameModelPrincipleIds,subPrincipleIds:practice.gameModelSubPrincipleIds,
     practicePurpose:practice.practicePurpose,practiceFormat:practice.practiceFormat,passingFundamentals:practice.passingFundamentals,noGameModelLink:practice.noGameModelLink
   });
-  try{localStorage.setItem('nickCoachOSv3',JSON.stringify(appDb()));}catch(_){}
+  try{(globalThis.NickWorkspaceStore?.write(appDb()||localStorage.setItem('nickCoachOSv3',JSON.stringify(appDb())));}catch(_){}
   try{await window.NickFourPhasePracticePersistence?.flush?.();}catch(_){}
   if(!quiet){
     const message=practice.noGameModelLink?'Practice saved · No Game Model link ✓':'Four-phase tags saved ✓';
@@ -586,7 +586,7 @@ async function migrateLibrary(){
   try{
     (data?.practices||[]).forEach(practice=>{if(migratePracticeToFourPhase(practice))changed=true;});
     if(changed){
-      try{localStorage.setItem('nickCoachOSv3',JSON.stringify(data));}catch(_){}
+      try{(globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3',JSON.stringify(data)));}catch(_){}
       setTimeout(async()=>{try{if(typeof store==='function')await store();else if(typeof window.store==='function')await window.store();}catch(_){}},900);
     }
   }finally{migrationBusy=false;}

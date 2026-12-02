@@ -11,7 +11,7 @@ let lockRequested=false,releaseWriter=null;
 const subscribers=new Set();
 
 function readCache(fallback){
-  try{return JSON.parse(localStorage.getItem(CACHE)||'null')||fallback;}catch{return fallback;}
+  try{return globalThis.NickWorkspaceStore?.read()||JSON.parse(localStorage.getItem(CACHE)||'null')||fallback;}catch{return fallback;}
 }
 function readOutbox(){
   try {
@@ -32,7 +32,8 @@ function persistOutbox(data){
 }
 function cacheSnapshot(data){
   try{
-    localStorage.setItem(CACHE,JSON.stringify(data));
+    if(globalThis.NickWorkspaceStore?.write)globalThis.NickWorkspaceStore.write(data);
+    else localStorage.setItem(CACHE,JSON.stringify(data));
     cacheWarning=false;
     return true;
   }catch(error){
@@ -146,7 +147,7 @@ if(typeof window!=='undefined'){
   window.addEventListener('focus',tryAcquireLock);
   setInterval(()=>{if(!ownsWorkspace)tryAcquireLock();},4000);
  }
- window.NickPersistence={enqueue,subscribe,status,flush,resolve,conflicts:()=>[...getEngine().ops.values()].filter(x=>x.conflict).map(clone)};
+ window.NickPersistence={enqueue,subscribe,status,flush,resolve,refreshCache:()=>{const ok=cacheSnapshot(getEngine().view);emit();return ok;},conflicts:()=>[...getEngine().ops.values()].filter(x=>x.conflict).map(clone)};
  window.addEventListener('online',()=>schedule());window.addEventListener('offline',emit);
  window.addEventListener('coaching:cloud-error',event=>{lastError=String(event.detail||'Cloud connection failed');emit();});
  window.addEventListener('storage',event=>{

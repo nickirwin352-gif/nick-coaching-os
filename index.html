@@ -780,6 +780,7 @@ body.sessionDrawerOpen{overflow:hidden}
 </div>
 <p class="small">Data now saves into separate Firestore collections: coachingOSPractices, coachingOSSessions, coachingOSSessionBlueprints, coachingOSWordbanks and coachingOSBackups. Tip: create a cloud backup before big editing sessions or before testing new features.</p>
 </div></section>
+<script src="./src/workspace-storage-v2.js"></script>
 <script type="module" src="./src/firebase-cloud.js?v=coaching-loop-7"></script>
 <script>
 const themes=["Core Passing Activations", "Build Up", "Midfield Progression", "Chance Creation", "Wide Overloads", "Finishing", "High Press", "Mid Block", "Counter Press", "Attacking Transition", "Defensive Transition", "1v1 & Duel Play", "Set Plays", "Conditioned Games", "Fitness"];const stages=["Activation","Skill Practice","Tactical Practice","Conditioned Game"];
@@ -829,7 +830,7 @@ cues:["Width","Depth","Forward","Bounce","Switch","Third Man","Fix Him","Lock","
 reflect:["Did we achieve the objective?","What behaviour improved?","What behaviour was missing?","What should next session build on?","Which players understood the detail?","What did I overcoach?","What needs repeating?"]
 };
 let initialWorkspace=null;
-try{initialWorkspace=JSON.parse(localStorage.getItem("nickCoachOSv3")||'null');}
+try{initialWorkspace=globalThis.NickWorkspaceStore?.read()??JSON.parse(localStorage.getItem("nickCoachOSv3")||'null');}
 catch(error){window.nickWorkspaceBootError='Saved workspace could not be read. Do not clear your site data; use Emergency Export in Cloud / Backups.';console.error('Coaching OS local workspace read failed',error);}
 let db=normaliseDbShape(initialWorkspace||{practices:[],sessions:[],sessionTemplates:[],banks:defaultBanks});
 let diagram=[], drag=null, off=[0,0], selected=null, selectedSet=new Set(), pickStage="Activation", plannerDrills=[], pitchMode="full", archiveMonth=new Date(), selectedArchiveDate=null, rotateDrag=null, resizeDrag=null;
@@ -1314,7 +1315,7 @@ function renderBlueprints(){
   starterBlueprints.filter(t=>!savedNames.has(t.name.toLowerCase())).forEach(t=>{const card=document.createElement("div");card.className="blueprintCard";card.innerHTML=`<h3>${t.name}</h3><span class="pill">${t.theme}</span><span class="pill">Suggested ${t.duration} mins</span><p class="small">Starter blueprint generated from your current practice library.</p><div class="sessionActions"><button onclick="useStarterBlueprint('${t.key}')">Build This Session</button></div>`;box.appendChild(card)});
   if(!box.innerHTML)box.innerHTML='<div class="emptyState"><b>No blueprints yet</b>Open Advanced Builder and save a session as a blueprint.</div>';
 }
-function useBlueprint(index){const t=db.sessionTemplates[index];if(!t)return;t.useCount=Number(t.useCount||0)+1;applyDraftDetails("",t.theme||"",sessionDrillIds(t));plannerDiagramOverrides=window.CoachingOSSessionState.alignOverrides(plannerDrills,t.diagramOverrides||[]);objective.value=t.objective||objective.value;links.value=t.links||"";cues.value=t.cues||"";localStorage.setItem("nickCoachOSv3",JSON.stringify(db));renderSessionDrillList();renderPreview()}
+function useBlueprint(index){const t=db.sessionTemplates[index];if(!t)return;t.useCount=Number(t.useCount||0)+1;applyDraftDetails("",t.theme||"",sessionDrillIds(t));plannerDiagramOverrides=window.CoachingOSSessionState.alignOverrides(plannerDrills,t.diagramOverrides||[]);objective.value=t.objective||objective.value;links.value=t.links||"";cues.value=t.cues||"";(globalThis.NickWorkspaceStore?.write(db)||localStorage.setItem("nickCoachOSv3",JSON.stringify(db)));renderSessionDrillList();renderPreview()}
 function useStarterBlueprint(key){const t=starterBlueprints.find(x=>x.key===key);if(!t)return;applyDraftDetails("",t.theme,suggestedPracticeIds(t.theme,t.duration,t.players))}
 function toggleBlueprintFavourite(index){const t=db.sessionTemplates[index];if(!t)return;t.isFavourite=!t.isFavourite;store()}
 function deleteBlueprint(index){if(!db.sessionTemplates[index])return;if(confirm("Delete this session blueprint?")){db.sessionTemplates.splice(index,1);store()}}
@@ -1434,7 +1435,7 @@ function closeGrassView(){
   if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}
 }
 async function persistDbQuietly(){
-  db=normaliseDbShape(db);localStorage.setItem("nickCoachOSv3",JSON.stringify(db));
+  db=normaliseDbShape(db);(globalThis.NickWorkspaceStore?.write(db)||localStorage.setItem("nickCoachOSv3",JSON.stringify(db)));
   if(cloudReady&&window.nickCloud&&window.nickCloud.save){try{await window.nickCloud.save(db);lastCloudJson=JSON.stringify(db);updateCloudStatus("Saved to Firebase",new Date().toLocaleString("en-GB"))}catch(e){console.error("Quiet cloud save failed",e)}}
 }
 function startPlannerSideline(){
@@ -1607,7 +1608,7 @@ async function restoreSelectedBackup(){
   if(!backupData.practices && !backupData.sessions) return alert("This backup looks empty.");
   if(!confirm("Restore this backup? This will replace the current live database.")) return;
   db=normaliseDbShape(backupData);
-  localStorage.setItem("nickCoachOSv3", JSON.stringify(db));
+  (globalThis.NickWorkspaceStore?.write(db)||localStorage.setItem("nickCoachOSv3", JSON.stringify(db)));
   renderAll();
   await store();
   alert("Backup restored to Firebase.");

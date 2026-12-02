@@ -81,12 +81,12 @@ export function applyStoredFourPhaseDecisions(data,decisions=readFourPhaseDecisi
 
 function saveLocal(data=appDb()){
   if(!data)return false;
-  try{localStorage.setItem('nickCoachOSv3',JSON.stringify(data));return true;}catch(_){return false;}
+  try{(globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3',JSON.stringify(data)));return true;}catch(_){return false;}
 }
 
 export function seedFourPhaseDecisionsFromLocal(){
   let local=null;
-  try{local=JSON.parse(localStorage.getItem('nickCoachOSv3')||'null');}catch(_){}
+  try{local=(globalThis.NickWorkspaceStore?.read()??JSON.parse(localStorage.getItem('nickCoachOSv3')||'null'));}catch(_){}
   if(!local?.practices)return false;
   const decisions=readFourPhaseDecisions();
   let changed=false;

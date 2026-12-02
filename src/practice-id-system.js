@@ -151,7 +151,7 @@ function applyRuntimeIdMap(idMap) {
 
 let persistTimer = 0;
 function persistMigratedData(data) {
-  try { localStorage.setItem('nickCoachOSv3', JSON.stringify(data)); } catch (_) {}
+  try { (globalThis.NickWorkspaceStore?.write(data)||localStorage.setItem('nickCoachOSv3', JSON.stringify(data))); } catch (_) {}
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     try {
