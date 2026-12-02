@@ -44,14 +44,15 @@ function harness(){
 
 test('compaction rechecks a previously failed cache write and clears its warning',()=>{
  const h=harness();
- const first=h.api.enqueue(h.sample);
+ const changed={...h.sample,practices:[{id:'p',name:'Updated drill'}]};
+ const first=h.api.enqueue(changed);
  assert.equal(first.cachePersisted,false);
  assert.equal(h.api.status().cacheWarning,true);
  assert.equal(unpackOutbox(h.local.get('nickCoachOutboxV3')).operations.length,1);
  h.setCompacted(true);
  h.listeners.get('coaching:workspace-compacted')();
  assert.equal(h.api.status().cacheWarning,false);
- assert.equal(JSON.parse(h.local.get('nickCoachOSv3')).practices[0].name,'Saved drill');
+ assert.equal(JSON.parse(h.local.get('nickCoachOSv3')).practices[0].name,'Updated drill');
  assert.equal(h.api.status().lastSynced,'','repair must not claim a cloud upload');
 });
 
