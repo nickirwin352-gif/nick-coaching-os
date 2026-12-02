@@ -7,6 +7,7 @@ const OVERLAY_ID = 'nickAppStartupOverlayV1';
 const SAVE_ID = 'nickGlobalSaveStatusV1';
 
 let enhancementsReady = false;
+let localWorkspaceReady = false;
 let cloudResolved = false;
 let overlayReleased = false;
 let cloudObserver = null;
@@ -103,6 +104,7 @@ function maybeReleaseOverlay() {
   if (overlayReleased) return;
   // Local data is already rendered. Remote sync must not block the workspace.
   if (enhancementsReady) releaseOverlay();
+  else if (localWorkspaceReady) releaseOverlay();
 }
 
 export function markEnhancementsReady({degraded=false}={}) {
@@ -117,6 +119,12 @@ function install() {
   ensureOverlay();
   ensureSaveIndicator();
   subscribe(refreshSaveStatusFromCloud);
+  // The local library is already rendered by index.html. Do not make mobile
+  // coaches stare at a blocking splash while optional modules/cloud connect.
+  setTimeout(()=>{
+    localWorkspaceReady=!!field('library');
+    maybeReleaseOverlay();
+  },650);
   releaseTimer = setTimeout(()=>{
     if (!cloudResolved) {
       cloudResolved = true;

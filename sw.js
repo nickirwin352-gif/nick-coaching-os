@@ -1,9 +1,15 @@
-/* Nick's Coaching OS · offline-first application shell.
-   Network-first while online; verified locally cached app assets when disconnected. */
-const CACHE_NAME='nick-coaching-os-offline-v1';
-const ASSETS=["./","./index.html","./manifest.webmanifest","./icons/coaching-mark.svg","./src/coaching-memory-workflow-v1.js","./src/practice-display-order.js","./src/advanced-builder-visual-focus-v1.js","./src/app-startup-save-status-v1.js","./src/builder-session-visuals.js","./src/calendar-sessions-hard-fix-v2.js","./src/cloud-save-feedback.js","./src/cloud-sync-delta-v1.js","./src/coaching-domain.js","./src/coaching-loop.js","./src/coaching-personalisation-automation.js","./src/diagram-cone-colours.js","./src/diagram-editor-coach-workflow.js","./src/diagram-editor-hold-pickup-pitch-size.js","./src/diagram-editor-pickup-line-pass.js","./src/diagram-editor-precision-v2.js","./src/diagram-group-copy-tools.js","./src/diagram-preset-manager.js","./src/diagram-preview-calibration-v2.js","./src/display-calibration.js","./src/editor-pitch-builder-cleanup.js","./src/firebase-cloud.js","./src/four-phase-builder-clarity-v2.js","./src/four-phase-game-model-diagrams-v2.js","./src/four-phase-game-model-os-v1.js","./src/four-phase-practice-persistence-v1.js","./src/four-phase-practice-system-v1.js","./src/game-context-practice-system-v3.js","./src/game-model-clarity-framework.js","./src/game-model-core.js","./src/game-model-operating-system.js","./src/game-model-practice-architecture-v2.js","./src/game-model-visual-playbook.js","./src/ios-diagram-calibration-v3.js","./src/local-test-cloud.js","./src/mobile-reliability.js","./src/observe-render.js","./src/passing-fundamentals.js","./src/persistence-client.js","./src/personal-coaching-model.js","./src/personal-coaching-ui.js","./src/post-session-review.js","./src/practice-editor-collapsible-word-banks-v1.js","./src/practice-editor-interaction-revamp.js","./src/practice-editor-studio-v2.js","./src/practice-editor-unified.js","./src/practice-filter-workbench-v5.js","./src/practice-id-system.js","./src/practice-library-auto-organiser-v4.js","./src/practice-no-principle-decision-v1.js","./src/practice-tag-persistence-v6.js","./src/practice-tag-save-reliability-v5.js","./src/principle-word-bank-data.js","./src/principle-word-banks.js","./src/retired-bank-phrases.js","./src/review-diagram-ten-scale.js","./src/review-integrations.js","./src/session-calendar-navigation-rating.js","./src/session-identity.js","./src/session-intelligence-observer-guard.js","./src/session-intelligence-v2.js","./src/session-library-intelligence-hook.js","./src/session-library-speed-v2.js","./src/session-library-speed.js","./src/session-return-sideline-setup.js","./src/session-state.js","./src/session-usability-pass.js","./src/sideline-glance-layout.js","./src/startup-performance.js","./src/sticky-editor-return.js","./src/sticky-session-diagrams-fix.js","./src/sync-engine.js","./src/sync-presentation.js","./src/visual-refresh-v1.css"];
+/* Coaching OS v2: fast startup, modest pre-cache, no user data in Cache API.
+   The durable workspace and sync queue are stored separately. */
+const CACHE_NAME='nick-coaching-os-offline-v2';
+const SHELL=['./','./index.html','./manifest.webmanifest','./icons/coaching-mark.svg',
+  './src/offline-install-v1.js','./src/session-state.js','./src/persistence-client.js',
+  './src/sync-engine.js','./src/sync-storage-codec.js','./src/visual-refresh-v1.css'];
+const withinScope=url=>url.origin===self.location.origin &&
+  url.pathname.startsWith(new URL(self.registration.scope).pathname);
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache=>Promise.all(
+    SHELL.map(file=>cache.add(file).catch(error=>console.warn('Offline shell item not cached',file,error)))
+  )).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(Promise.all([
@@ -13,23 +19,35 @@ self.addEventListener('activate',event=>{
 });
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method!=='GET')return;
-  const url=new URL(request.url);
-  if(url.origin!==self.location.origin)return; // Never cache Firebase/auth/CDN or user API traffic.
-  if(!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
+  if(request.method!=='GET'||!withinScope(new URL(request.url)))return;
+  const navigation=request.mode==='navigate';
   event.respondWith((async()=>{
+    let cache;
+    try{cache=await caches.open(CACHE_NAME);}catch(error){return fetch(request);}
+    // Use cached modules immediately on iOS; only navigation needs to check
+    // for a newer app shell each time. A new SW version resets module caches.
+    if(!navigation){
+      const cached=await cache.match(request,{ignoreSearch:true});
+      if(cached){
+        // Open instantly from cache while refreshing in the background.
+        // Without revalidation, iOS could keep running old JS after a deploy.
+        event.waitUntil(fetch(request).then(async response=>{
+          if(response.ok)try{await cache.put(request,response);}catch(_){}
+        }).catch(()=>{}));
+        return cached;
+      }
+    }
     try{
       const response=await fetch(request);
-      if(response.ok){const cache=await caches.open(CACHE_NAME);cache.put(request,response.clone()).catch(()=>{});}
+      if(response.ok){
+        try{await cache.put(request,response.clone());}
+        catch(error){console.warn('Offline asset could not be cached; browser storage may be full',error);}
+      }
       return response;
     }catch(error){
-      const cache=await caches.open(CACHE_NAME);
-      const exact=await cache.match(request,{ignoreSearch:true});
-      if(exact)return exact;
-      if(request.mode==='navigate'){
-        const fallback=await cache.match('./index.html');
-        if(fallback)return fallback;
-      }
+      const cached=await cache.match(request,{ignoreSearch:true});
+      if(cached)return cached;
+      if(navigation){const fallback=await cache.match('./index.html');if(fallback)return fallback;}
       throw error;
     }
   })());

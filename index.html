@@ -528,6 +528,7 @@ body.sessionDrawerOpen{overflow:hidden}
 </style>
 <link rel="stylesheet" href="./src/visual-refresh-v1.css?v=1">
 <script type="module" src="./src/offline-install-v1.js"></script>
+<script type="module" src="./src/sync-health-v1.js"></script>
 <script type="module" src="./src/session-state.js?v=ios-banks-1"></script>
 </head>
 <body>
@@ -827,7 +828,10 @@ links:["Width","Depth","Play Forward","Free Player","Third Man","Break Lines","C
 cues:["Width","Depth","Forward","Bounce","Switch","Third Man","Fix Him","Lock","Show","Screen","Trap","Jump","Shift","Squeeze","Recover","Protect Centre","Free Player","Five Lanes","Rest Defence","Hunt"],
 reflect:["Did we achieve the objective?","What behaviour improved?","What behaviour was missing?","What should next session build on?","Which players understood the detail?","What did I overcoach?","What needs repeating?"]
 };
-let db=normaliseDbShape(JSON.parse(localStorage.getItem("nickCoachOSv3")||'null')||{practices:[],sessions:[],sessionTemplates:[],banks:defaultBanks});
+let initialWorkspace=null;
+try{initialWorkspace=JSON.parse(localStorage.getItem("nickCoachOSv3")||'null');}
+catch(error){window.nickWorkspaceBootError='Saved workspace could not be read. Do not clear your site data; use Emergency Export in Cloud / Backups.';console.error('Coaching OS local workspace read failed',error);}
+let db=normaliseDbShape(initialWorkspace||{practices:[],sessions:[],sessionTemplates:[],banks:defaultBanks});
 let diagram=[], drag=null, off=[0,0], selected=null, selectedSet=new Set(), pickStage="Activation", plannerDrills=[], pitchMode="full", archiveMonth=new Date(), selectedArchiveDate=null, rotateDrag=null, resizeDrag=null;
 let pickerThemeFilter="", pickerSearch="", archiveThemeFilter="", archiveSearch="", archiveViewMode="calendar";
 let cloudReady=false, applyingCloudUpdate=false, lastCloudJson="", editingSessionId=null;
@@ -1619,11 +1623,13 @@ updateCloudStatus("Connecting to Firebase...", "");
 renderAll();
 
 setTimeout(function connectLiveCloud(){
-  if(!window.nickCloud?.listen || !window.NickFourPhasePracticePersistence){
-    setTimeout(connectLiveCloud,500);
+  // The live listener does not need to wait for every practice-editor enhancement.
+  // This is especially important on iOS, where module startup can be slow.
+  if(!window.nickCloud?.listen){
+    setTimeout(connectLiveCloud,650);
     return;
   }
-  window.NickFourPhasePracticePersistence.connect();
+  window.NickFourPhasePracticePersistence?.connect?.();
   if (window.nickCloud && window.nickCloud.listen) {
     window.nickCloud.listen(function(cloudDoc){
       cloudReady = !cloudDoc?.pendingRemote;
@@ -1637,15 +1643,22 @@ setTimeout(function connectLiveCloud(){
       const incomingJson = JSON.stringify(cloudDoc.data);
       if (incomingJson === lastCloudJson) return;
 
+      if(window.NickPersistence?.status()?.outboxProblem){
+        console.warn('Cloud render held: local sync queue requires recovery');
+        return;
+      }
       applyingCloudUpdate = true;
-      db = normaliseDbShape(cloudDoc.data);
-      lastCloudJson = incomingJson;
-      if(!window.NickPersistence?.status().blocked)localStorage.setItem("nickCoachOSv3", JSON.stringify(db));
-      renderAll();
-      window.dispatchEvent(new Event('coaching:data'));
-      applyingCloudUpdate = false;
-
-      console.log("Live Firebase update received");
+      try {
+        // The persistence client already stores the remote snapshot. A second
+        // full localStorage write here caused quota errors to strand the UI.
+        db = normaliseDbShape(cloudDoc.data);
+        renderAll();
+        lastCloudJson = incomingJson;
+        window.dispatchEvent(new Event('coaching:data'));
+        console.log("Live Firebase update received");
+      }catch(error){
+        console.error('Cloud data arrived but the interface could not refresh',error);
+      }finally{applyingCloudUpdate=false;}
     });
   } else {
     cloudReady = true;
