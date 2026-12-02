@@ -1623,10 +1623,18 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.getElemen
 updateCloudStatus("Connecting to Firebase...", "");
 renderAll();
 
+const firebaseModuleStart=Date.now();
+let firebaseModuleWarningShown=false;
 setTimeout(function connectLiveCloud(){
   // The live listener does not need to wait for every practice-editor enhancement.
   // This is especially important on iOS, where module startup can be slow.
   if(!window.nickCloud?.listen){
+    if(!firebaseModuleWarningShown&&Date.now()-firebaseModuleStart>12000){
+      firebaseModuleWarningShown=true;
+      const message='Firebase module has not loaded in this app. Check your connection and reopen the Home Screen app while online.';
+      window.dispatchEvent(new CustomEvent('coaching:cloud-error',{detail:message}));
+      if(!window.NickPersistence)updateCloudStatus(message,'No cloud snapshot received');
+    }
     setTimeout(connectLiveCloud,650);
     return;
   }

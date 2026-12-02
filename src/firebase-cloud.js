@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import {getFirestore,doc,getDoc,onSnapshot,serverTimestamp,collection,addDoc,getDocs,query,orderBy,limit,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import {getFirestore,initializeFirestore,doc,getDoc,onSnapshot,serverTimestamp,collection,addDoc,getDocs,query,orderBy,limit,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import {mergeRecord,clone} from './sync-engine.js';
 import {enqueue,receive,connect,getEngine} from './persistence-client.js';
 const firebaseConfig = {
@@ -15,7 +15,17 @@ const firebaseConfig = {
 if(['localhost','127.0.0.1'].includes(location.hostname)){
  await import('./local-test-cloud.js');
 }else{
-const firestore=getFirestore(initializeApp(firebaseConfig));
+const firebaseApp=initializeApp(firebaseConfig);
+// Home Screen iOS apps use a separate WebKit context from Safari. Force the
+// reliable long-polling transport only there; keep ordinary Safari unchanged.
+// Workaround for WebKit fetch-stream stalls affecting Firestore listeners.
+const isStandalone=Boolean(
+  (typeof navigator!=='undefined'&&navigator.standalone===true) ||
+  window.matchMedia?.('(display-mode: standalone)')?.matches
+);
+const firestore=isStandalone
+  ? initializeFirestore(firebaseApp,{experimentalForceLongPolling:true})
+  : getFirestore(firebaseApp);
 const COLLECTIONS={practices:'coachingOSPractices',sessions:'coachingOSSessions',sessionTemplates:'coachingOSSessionBlueprints',banks:'coachingOSWordbanks',backups:'coachingOSBackups'};
 const listeners=new Set();
 let latestRemote=null;
@@ -41,9 +51,19 @@ let unsubscribeAll=null;
 function startListening(){
  if(unsubscribeAll)return;
  const buckets=new Map(),ready=new Set();let timer;
+ // A missing collection listener should never leave the UI saying
+ // "Connecting" indefinitely without explaining which step is stuck.
+ const watchdog=setTimeout(()=>{
+  if(ready.size===4)return;
+  window.dispatchEvent(new CustomEvent('coaching:cloud-error',{
+   detail:'Firebase connection has not completed. '+ready.size+'/4 collections loaded. Check connection or retry opening the app.'
+  }));
+ },14000);
+ watchdog.unref?.();
  const notify=()=>{
   clearTimeout(timer);timer=setTimeout(()=>{
    if(ready.size!==4)return;
+   clearTimeout(watchdog);
    latestRemote={practices:[...buckets.get('practices').values()],sessions:[...buckets.get('sessions').values()],sessionTemplates:[...buckets.get('sessionTemplates').values()],banks:buckets.get('banks')||{}};
    publish(latestRemote);
   },80);
@@ -56,7 +76,7 @@ function startListening(){
   },error=>window.dispatchEvent(new CustomEvent('coaching:cloud-error',{detail:error.message})));
  });
  stops.push(onSnapshot(doc(firestore,COLLECTIONS.banks,'master'),snapshot=>{buckets.set('banks',payload(snapshot)||{});ready.add('banks');notify();},error=>window.dispatchEvent(new CustomEvent('coaching:cloud-error',{detail:error.message}))));
- unsubscribeAll=()=>{stops.forEach(stop=>stop());clearTimeout(timer);unsubscribeAll=null;};
+ unsubscribeAll=()=>{stops.forEach(stop=>stop());clearTimeout(timer);clearTimeout(watchdog);unsubscribeAll=null;};
 }
 window.nickCloud={
  version:3,
@@ -73,6 +93,15 @@ window.nickCloud={
  createBackup:async data=>addDoc(collection(firestore,COLLECTIONS.backups),{data:clone(data),createdAt:serverTimestamp(),label:new Date().toLocaleString('en-GB'),structure:'revision-outbox-v3'}),
  loadBackups:async()=>{const snapshot=await getDocs(query(collection(firestore,COLLECTIONS.backups),orderBy('createdAt','desc'),limit(25)));return snapshot.docs.map(d=>({id:d.id,...d.data()}));}
 };
+// If iOS suspended the initial Firestore stream while the Home Screen app
+// was backgrounded, resubscribe when it becomes visible again.
+if(typeof document!=='undefined'){
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&unsubscribeAll&&!latestRemote){
+   unsubscribeAll();startListening();
+  }
+ });
+}
 window.dispatchEvent(new Event('coaching:cloud-ready'));
 
 }

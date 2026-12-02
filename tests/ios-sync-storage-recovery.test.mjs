@@ -58,7 +58,7 @@ test('workspace sync keeps the durable queue first and exposes recovery details'
 
 test('iOS offline shell avoids unbounded precache and provides emergency diagnostics',()=>{
  const sw=source('../sw.js'),html=source('../index.html'),health=source('../src/sync-health-v1.js');
- assert.match(sw,/offline-v3/);
+ assert.match(sw,/offline-v4/);
  assert.ok(sw.length<4000);
  assert.match(html,/src\/sync-health-v1\.js/);
  assert.match(health,/Emergency Export JSON/);

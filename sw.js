@@ -1,6 +1,6 @@
 /* Coaching OS v2: fast startup, modest pre-cache, no user data in Cache API.
    The durable workspace and sync queue are stored separately. */
-const CACHE_NAME='nick-coaching-os-offline-v3';
+const CACHE_NAME='nick-coaching-os-offline-v4';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icons/coaching-mark.svg',
   './src/offline-install-v1.js','./src/workspace-storage-v2.js','./src/session-state.js','./src/persistence-client.js',
   './src/sync-engine.js','./src/sync-storage-codec.js','./src/visual-refresh-v1.css'];
@@ -21,12 +21,16 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET'||!withinScope(new URL(request.url)))return;
   const navigation=request.mode==='navigate';
+  const pathname=new URL(request.url).pathname;
+  // Critical sync code is network-first, not stale-while-revalidate:
+  // otherwise the installed app can run a mismatched Firebase module.
+  const liveCode=/\/(?:firebase-cloud|persistence-client|sync-engine|sync-storage-codec|sync-presentation|session-state|app-startup-save-status-v1|workspace-storage-v2)\.js$/.test(pathname);
   event.respondWith((async()=>{
     let cache;
     try{cache=await caches.open(CACHE_NAME);}catch(error){return fetch(request);}
     // Use cached modules immediately on iOS; only navigation needs to check
     // for a newer app shell each time. A new SW version resets module caches.
-    if(!navigation){
+    if(!navigation&&!liveCode){
       const cached=await cache.match(request,{ignoreSearch:true});
       if(cached){
         // Open instantly from cache while refreshing in the background.

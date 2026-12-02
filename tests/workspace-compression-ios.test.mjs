@@ -66,7 +66,7 @@ test('all active app save paths route local workspace writes through the compres
  for(const path of paths)assert.match(source('../'+path),/NickWorkspaceStore/,path);
  assert.match(source('../index.html'),/src\/workspace-storage-v2\.js/);
  const sw=source('../sw.js');
- assert.match(sw,/offline-v3/);
+ assert.match(sw,/offline-v4/);
  assert.match(sw,/workspace-storage-v2\.js/);
  const health=source('../src/sync-health-v1.js');
  assert.match(health,/Reduce local storage/);

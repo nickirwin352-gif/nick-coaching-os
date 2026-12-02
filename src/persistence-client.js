@@ -6,6 +6,7 @@ const CACHE='nickCoachOSv3';
 const LOCK='nickCoachWorkspaceWriterV3';
 let engine,writer,receiver,timer,running=false,delay=1500,lastError='',lastSynced='',lastRemoteAt='',connected=false;
 let cacheWarning=false,outboxProblem=false,saveFailure=false,failedPendingSnapshot=null;
+let lastErrorSource='';
 let ownsWorkspace=typeof navigator==='undefined'||!navigator.locks;
 let lockRequested=false,releaseWriter=null;
 const subscribers=new Set();
@@ -70,13 +71,14 @@ export function enqueue(data){
  }catch(error){
   saveFailure=true;failedPendingSnapshot=clone(data);
   lastError='Device storage is full or unavailable. Export your workspace before closing this page.';
+  lastErrorSource='storage';
   emit();throw error;
  }
  const recoveredSaveFailure=saveFailure;
  saveFailure=false;failedPendingSnapshot=null;
  cacheSnapshot(data);
  // Keep any cloud write backoff even when new edits are queued locally.
- if(recoveredSaveFailure||lastError.startsWith('Device storage'))lastError='';
+ if(recoveredSaveFailure||lastErrorSource==='storage'){lastError='';lastErrorSource='';}
  emit();schedule(lastError?delay:0);
  return {...receipt,cachePersisted:!cacheWarning};
 }
@@ -89,6 +91,9 @@ export function receive(data){
  connected=true;
  const next=getEngine().receive(data);
  lastRemoteAt=new Date().toISOString();
+ // A newly received full Firebase snapshot proves a listener recovered.
+ // It must not erase a genuine failed cloud-write status or retry backoff.
+ if(lastErrorSource==='listener'){lastError='';lastErrorSource='';}
  if(ownsWorkspace)cacheSnapshot(next);
  // A successful *read* does not mean the last failed cloud *write* recovered.
  emit();schedule(lastError?delay:(cacheWarning?300:0));
@@ -101,12 +106,12 @@ export async function flush(){
  const e=getEngine();if(![...e.ops.values()].some(op=>!op.conflict)){emit();return;}
  running=true;emit();
  try{
-  await e.flush(writer);delay=1500;if(!saveFailure)lastError='';
+  await e.flush(writer);delay=1500;if(!saveFailure){lastError='';lastErrorSource='';}
   if(!e.ops.size)lastSynced=new Date().toISOString();
   cacheSnapshot(e.view);
   try{receiver?.(clone(e.view));}catch(error){console.warn('Sync view refresh failed',error);}
  }catch(error){
-  lastError=error?.message||'Cloud unavailable';delay=Math.min(delay*2,60000);
+  lastError=error?.message||'Cloud unavailable';lastErrorSource='write';delay=Math.min(delay*2,60000);
  }
  finally{running=false;emit();if([...e.ops.values()].some(op=>!op.conflict))schedule(lastError?delay:0);}
 }
@@ -163,7 +168,10 @@ if(typeof window!=='undefined'){
  window.addEventListener('coaching:workspace-compacted',verifyRecoveredCache);
  setTimeout(verifyRecoveredCache,3500);
  window.addEventListener('online',()=>schedule());window.addEventListener('offline',emit);
- window.addEventListener('coaching:cloud-error',event=>{lastError=String(event.detail||'Cloud connection failed');emit();});
+ window.addEventListener('coaching:cloud-error',event=>{
+  if(saveFailure||outboxProblem||lastErrorSource==='write')return;
+  lastError=String(event.detail||'Cloud connection failed');lastErrorSource='listener';emit();
+ });
  window.addEventListener('storage',event=>{
   if(event.key===KEY){window.dispatchEvent(new CustomEvent('coaching:other-tab'));if(!ownsWorkspace)tryAcquireLock();}
  });
