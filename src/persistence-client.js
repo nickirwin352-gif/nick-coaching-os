@@ -116,6 +116,16 @@ export function resolve(key,choice){
  cacheSnapshot(engine.view);receiver?.(clone(engine.view));schedule();return true;
 }
 export function subscribe(fn){subscribers.add(fn);fn(status());return()=>subscribers.delete(fn);}
+export function verifyRecoveredCache(){
+ // A successful lossless migration releases storage but does not itself
+ // retry a cache write that already failed. Verify a fresh write before
+ // clearing the warning; never hide real failures or replace a failed edit.
+ if(!cacheWarning||outboxProblem||saveFailure||!ownsWorkspace)return false;
+ if(!globalThis.NickWorkspaceStore?.details?.()?.compressed)return false;
+ const ok=cacheSnapshot(getEngine().view);
+ emit();
+ return ok;
+}
 function releaseLock(){
  if(releaseWriter){const done=releaseWriter;releaseWriter=null;done();}
 }
@@ -147,7 +157,11 @@ if(typeof window!=='undefined'){
   window.addEventListener('focus',tryAcquireLock);
   setInterval(()=>{if(!ownsWorkspace)tryAcquireLock();},4000);
  }
- window.NickPersistence={enqueue,subscribe,status,flush,resolve,refreshCache:()=>{const ok=cacheSnapshot(getEngine().view);emit();return ok;},conflicts:()=>[...getEngine().ops.values()].filter(x=>x.conflict).map(clone)};
+ window.NickPersistence={enqueue,subscribe,status,flush,resolve,verifyRecoveredCache,refreshCache:()=>{const ok=cacheSnapshot(getEngine().view);emit();return ok;},conflicts:()=>[...getEngine().ops.values()].filter(x=>x.conflict).map(clone)};
+ // A legacy 5 MB snapshot can compact after the initial Firebase read has
+ // already failed. Recover the local cache status without a page reload.
+ window.addEventListener('coaching:workspace-compacted',verifyRecoveredCache);
+ setTimeout(verifyRecoveredCache,3500);
  window.addEventListener('online',()=>schedule());window.addEventListener('offline',emit);
  window.addEventListener('coaching:cloud-error',event=>{lastError=String(event.detail||'Cloud connection failed');emit();});
  window.addEventListener('storage',event=>{

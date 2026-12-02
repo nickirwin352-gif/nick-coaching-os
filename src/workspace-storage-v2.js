@@ -66,6 +66,10 @@
     const packed=pack(raw);
     if(packed===raw)return {changed:false,reason:'Compression unavailable'};
     localStorage.setItem(KEY,packed);
+    // Notify the sync client that storage has been reclaimed. A previous
+    // failed cache write may have left an obsolete warning in memory.
+    if(typeof root.dispatchEvent==='function'&&typeof Event!=='undefined')
+      root.dispatchEvent(new Event('coaching:workspace-compacted'));
     return {changed:true,beforeBytes:raw.length*2,afterBytes:packed.length*2};
   }
   root.NickWorkspaceStore=Object.freeze({version:2,read,write,decode,pack,details,compactLegacy});
