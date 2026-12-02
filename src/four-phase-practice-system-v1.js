@@ -549,7 +549,7 @@ async function persistPracticeTags(practiceId,draft,quiet=false){
     phaseIds:practice.gameModelPhaseIds,principleIds:practice.gameModelPrincipleIds,subPrincipleIds:practice.gameModelSubPrincipleIds,
     practicePurpose:practice.practicePurpose,practiceFormat:practice.practiceFormat,passingFundamentals:practice.passingFundamentals,noGameModelLink:practice.noGameModelLink
   });
-  try{(globalThis.NickWorkspaceStore?.write(appDb()||localStorage.setItem('nickCoachOSv3',JSON.stringify(appDb())));}catch(_){}
+  try{(globalThis.NickWorkspaceStore?.write(appDb())||localStorage.setItem('nickCoachOSv3',JSON.stringify(appDb())));}catch(_){}
   try{await window.NickFourPhasePracticePersistence?.flush?.();}catch(_){}
   if(!quiet){
     const message=practice.noGameModelLink?'Practice saved · No Game Model link ✓':'Four-phase tags saved ✓';
