@@ -71,9 +71,12 @@ export function enqueue(data){
   lastError='Device storage is full or unavailable. Export your workspace before closing this page.';
   emit();throw error;
  }
+ const recoveredSaveFailure=saveFailure;
  saveFailure=false;failedPendingSnapshot=null;
  cacheSnapshot(data);
- lastError='';emit();schedule();
+ // Keep any cloud write backoff even when new edits are queued locally.
+ if(recoveredSaveFailure||lastError.startsWith('Device storage'))lastError='';
+ emit();schedule(lastError?delay:0);
  return {...receipt,cachePersisted:!cacheWarning};
 }
 export function receive(data){
@@ -84,9 +87,10 @@ export function receive(data){
  }
  connected=true;
  const next=getEngine().receive(data);
- lastRemoteAt=new Date().toISOString();lastError='';
+ lastRemoteAt=new Date().toISOString();
  if(ownsWorkspace)cacheSnapshot(next);
- emit();schedule(cacheWarning?300:0);
+ // A successful *read* does not mean the last failed cloud *write* recovered.
+ emit();schedule(lastError?delay:(cacheWarning?300:0));
  return next;
 }
 export function connect(write,onChange){writer=write;receiver=onChange;schedule();}

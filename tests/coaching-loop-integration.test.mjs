@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {SyncEngine,clone} from '../src/sync-engine.js';
+import {packOutbox,unpackOutbox} from '../src/sync-storage-codec.js';
 import * as domain from '../src/coaching-domain.js';
 import {syncPresentation} from '../src/sync-presentation.js';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -42,7 +43,7 @@ test('connection errors and offline state override an old acknowledgement',()=>{
 });
 test('remote updates do not bypass cloud retry backoff',async()=>{
  const source=fs.readFileSync(new URL('../src/persistence-client.js',import.meta.url),'utf8');const timers=[];const storage=new Map();
- const ctx={SyncEngine,clone,navigator:{onLine:true},window:{addEventListener(){},dispatchEvent(){}},CustomEvent:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},setTimeout:(fn,ms)=>{timers.push(ms);return timers.length;},clearTimeout(){}};
+ const ctx={SyncEngine,clone,packOutbox,unpackOutbox,navigator:{onLine:true},window:{addEventListener(){},dispatchEvent(){}},CustomEvent:class{},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},setTimeout:(fn,ms)=>{timers.push(ms);return timers.length;},clearTimeout(){}};
  vm.createContext(ctx);vm.runInContext(source.replace(/^import .*;$/gm,'').replaceAll('export ','')+'\nwindow.test={connect,receive,enqueue,flush};',ctx);
  const a=ctx.window.test,base={practices:[],sessions:[],sessionTemplates:[],banks:{}};a.receive(base);a.connect(async()=>{throw Error('Unavailable');});a.enqueue({...base,sessions:[{id:'s1'}]});await a.flush();assert.equal(timers.at(-1),3000);a.receive(base);assert.equal(timers.at(-1),3000);
 });
