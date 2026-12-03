@@ -1,7 +1,10 @@
 export function sidelineGlanceCss(){return `
 .sidelineQuickActions{display:none!important}
+#grassOverlay.open{display:flex!important;flex-direction:column;overflow:hidden;min-height:0}
+#grassOverlay>.grassBar{flex:0 0 58px;min-height:58px}
+#grassContent.sidelineShell{height:auto!important;min-height:0;flex:1 1 auto;width:100%}
 @media(max-width:850px){
-  .sidelineShell{height:calc(100dvh - 58px);overflow:hidden;padding:7px 8px 8px;gap:6px;grid-template-rows:auto minmax(0,1fr) auto}
+  .sidelineShell{height:auto;min-height:0;flex:1 1 auto;overflow:hidden;padding:7px 8px 8px;gap:6px;grid-template-rows:auto minmax(0,1fr) auto}
   .sidelineTop{gap:6px}.sidelineStep{font-size:11px}.sidelineTop .small{font-size:11px;line-height:1.2}
   .sidelineTimers{gap:6px}.sidelineTimer{padding:4px 6px;min-width:0}.sidelineTimer span{font-size:9px}.sidelineTimer b{font-size:16px}
   .sidelinePractice{min-height:0;overflow:hidden;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:6px}
