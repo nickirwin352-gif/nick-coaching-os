@@ -85,7 +85,7 @@ export function renderGameModelInsights(db={},filters={}){
   '<div class="gmPrinciples">',
   ...stats.principles.map(principle=>[
     '<article class="gmPrincipleCard"><span class="gmPhaseLabel">',
-    esc(stats.phases.find(p=>p.id===principle.phaseId)?.label||'Phase not recorded'),
+    esc((principle.phaseIds||[principle.phaseId]).map(id=>stats.phases.find(p=>p.id===id)?.label).filter(Boolean).join(' · ')||'Phase not recorded'),
     '</span><h4>',esc(principle.message),'</h4>',
     '<div class="gmPrincipleStat"><span>Sessions</span><strong>',principle.count,'</strong></div>',
     meter(principle.count,maxPrinciple),
