@@ -529,6 +529,7 @@ body.sessionDrawerOpen{overflow:hidden}
 <link rel="stylesheet" href="./src/visual-refresh-v1.css?v=1">
 <script type="module" src="./src/offline-install-v1.js"></script>
 <script type="module" src="./src/sync-health-v1.js"></script>
+<script type="module" src="./src/game-model-insights-ui.js?v=phase-principle-1"></script>
 <script type="module" src="./src/session-state.js?v=ios-banks-1"></script>
 </head>
 <body>
@@ -548,7 +549,7 @@ body.sessionDrawerOpen{overflow:hidden}
 
 <div class="moreSheet noPrint" id="moreSheet">
 <button class="tab" data-tab="editor">✏️ Add / Edit Practice</button>
-<button class="tab" data-tab="dashboard">📊 Theme Dashboard</button>
+<button class="tab" data-tab="dashboard">📊 Game Model Insights</button>
 <button class="tab" data-tab="wordbank">🗂️ Word Banks</button>
 <button class="tab" data-tab="backup">☁️ Cloud / Backups</button>
 </div>
@@ -740,7 +741,7 @@ body.sessionDrawerOpen{overflow:hidden}
 <div id="grassOverlay" class="grassOverlay" role="dialog" aria-modal="true" aria-label="Sideline Mode"><div class="grassBar noPrint"><div class="sidelineBarTitle"><b>⚽ Sideline Mode</b><span id="sidelineStatus" class="sidelineStatus">Preparing...</span></div><button class="primary" onclick="closeGrassView()">Close</button></div><div id="grassContent" class="sidelineShell"></div></div>
 
 <section id="dashboard" class="view hidden">
-<div class="card"><h2>Theme Coverage Dashboard</h2><p class="small">Shows what you have actually coached, based on saved sessions.</p><div class="row"><div><label>Range</label><select id="dashRange" onchange="renderDashboard()"><option value="8">Last 8 weeks</option><option value="12">Last 12 weeks</option><option value="9999">All time</option></select></div><div><label>Team filter</label><input id="dashTeam" oninput="renderDashboard()" placeholder="Optional team search..."></div></div><div id="dashboardContent"></div></div>
+<div class="card"><h2>Four-Phase Game Model Insights</h2><p class="small">See the phases and main principles you have coached, what you have reviewed and what to carry into your next session. Older themes are not treated as game-model choices.</p><div class="row"><div><label>Range</label><select id="dashRange" onchange="renderDashboard()"><option value="8">Last 8 weeks</option><option value="12">Last 12 weeks</option><option value="9999">All time</option></select></div><div><label>Team filter</label><input id="dashTeam" oninput="renderDashboard()" placeholder="Optional team search..."></div></div><div id="dashboardContent"></div></div>
 </section>
 
 <section id="wordbank" class="view hidden">
@@ -1531,26 +1532,15 @@ function deleteSession(i){if(!db.sessions[i])return;if(confirm('Delete this sess
 
 function stars(v){v=Number(v||0);return v?('★★★★★'.slice(0,v)+'☆☆☆☆☆'.slice(0,5-v)):'Not rated';}
 function rateSession(i,val){if(!db.sessions[i])return;db.sessions[i].rating=val;store();}
-function coachingInsightsMarkup(sessions,counts){
-  if(!sessions.length)return '<div class="notice" style="margin-top:16px"><b>Coaching insights</b><div class="small" style="margin-top:6px">Save a few sessions and this area will start surfacing coverage gaps, repeated practices and reflection carry-overs.</div></div>';
-  const themeRows=Object.entries(counts).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]));
-  const gap=themeRows[0];
-  const practiceCounts={};
-  sessions.forEach(s=>sessionDrillIds(s).forEach(id=>practiceCounts[id]=(practiceCounts[id]||0)+1));
-  const topPractice=Object.entries(practiceCounts).sort((a,b)=>b[1]-a[1])[0];
-  const recent=[...sessions].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).find(s=>(s.reflect||'').trim()||(s.objective||'').trim());
-  const ratedByTheme={};
-  sessions.filter(s=>Number(s.rating)).forEach(s=>{const key=s.theme||'Unassigned';(ratedByTheme[key]=ratedByTheme[key]||[]).push(Number(s.rating))});
-  const bestTheme=Object.entries(ratedByTheme).map(([theme,ratings])=>[theme,ratings.reduce((a,b)=>a+b,0)/ratings.length,ratings.length]).sort((a,b)=>b[1]-a[1]||b[2]-a[2])[0];
-  const insights=[];
-  if(gap)insights.push(`<li><b>Coverage gap:</b> ${escapeHtml(gap[0])} has ${gap[1]} session${gap[1]===1?'':'s'} in this range.</li>`);
-  if(topPractice&&topPractice[1]>1){const p=get(topPractice[0]);insights.push(`<li><b>Most reused practice:</b> ${escapeHtml(p?p.name:topPractice[0])} appears ${topPractice[1]} times. Consider whether repetition is deliberate or whether a fresh constraint would help.</li>`)}
-  if(bestTheme)insights.push(`<li><b>Strongest rated theme:</b> ${escapeHtml(bestTheme[0])} averages ${bestTheme[1].toFixed(1)}/5 across ${bestTheme[2]} rated session${bestTheme[2]===1?'':'s'}.</li>`);
-  if(recent&&recent.reflect)insights.push(`<li><b>Carry forward:</b> From ${escapeHtml(recent.date||'your latest session')}: ${nl(recent.reflect)}</li>`);
-  else if(recent&&recent.objective)insights.push(`<li><b>Carry forward:</b> Revisit the latest objective: ${nl(recent.objective)}</li>`);
-  return `<div class="notice" style="margin-top:16px"><b>Coaching insights</b><ul style="margin:8px 0 0;padding-left:20px;line-height:1.6">${insights.join('')}</ul></div>`;
+function renderDashboard(){
+  const box=document.getElementById('dashboardContent');
+  if(!box)return;
+  const rangeWeeks=Number(document.getElementById('dashRange')?.value||8);
+  const team=document.getElementById('dashTeam')?.value||'';
+  if(window.NickGameModelInsights?.render)
+    return window.NickGameModelInsights.render(db,{rangeWeeks,team});
+  box.innerHTML='<p class="small">Preparing game-model insights…</p>';
 }
-function renderDashboard(){let box=document.getElementById('dashboardContent');if(!box)return;let weeks=Number((document.getElementById('dashRange')||{}).value||8);let teamQ=((document.getElementById('dashTeam')||{}).value||'').toLowerCase();let cutoff=weeks>=9999?null:new Date(Date.now()-weeks*7*24*60*60*1000);let sessions=(db.sessions||[]).filter(s=>(!teamQ||(s.team||'').toLowerCase().includes(teamQ))&&(!cutoff||new Date(s.date||'1970-01-01')>=cutoff));let counts={};themes.forEach(t=>counts[t]=0);sessions.forEach(s=>{if(counts[s.theme]!==undefined)counts[s.theme]++;});let max=Math.max(1,...Object.values(counts));let rated=sessions.filter(s=>Number(s.rating));let avg=rated.length?(rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length).toFixed(1):'—';let most=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];let least=Object.entries(counts).sort((a,b)=>a[1]-b[1])[0];box.innerHTML=`<div class="dashStats"><div class="statBox"><div class="small">Sessions</div><b>${sessions.length}</b></div><div class="statBox"><div class="small">Average rating</div><b>${avg}</b></div><div class="statBox"><div class="small">Most coached</div><b>${most?escapeHtml(most[0]):'—'}</b></div><div class="statBox"><div class="small">Least coached</div><b>${least?escapeHtml(least[0]):'—'}</b></div></div>`+Object.entries(counts).map(([theme,count])=>`<div class="dashBarRow"><div><b>${escapeHtml(theme)}</b></div><div class="dashBarTrack"><div class="dashBarFill" style="width:${Math.round(count/max*100)}%"></div></div><div class="small" style="text-align:right">${count} sessions</div></div>`).join('');box.insertAdjacentHTML('beforeend',coachingInsightsMarkup(sessions,counts));}
 
 function updateCloudStatus(status, when){
   if(window.NickPersistence)return;
